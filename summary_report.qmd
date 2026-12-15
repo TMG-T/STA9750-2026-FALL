@@ -1,0 +1,245 @@
+---
+title: "Electric Vehicle Initiatives and Air Quality in New York City"
+subtitle: "How do government initiatives for electric vehicle adoption and infrastructure relate to air quality across the five boroughs?"
+author:
+  - Fateen Baruwa
+  - Jiamei Lin
+  - Timothy Golubowski
+  - Rayong Mun
+  - Simon Wang
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    embed-resources: true
+    theme: cosmo
+    code-fold: true
+execute:
+  echo: false
+  message: false
+  warning: false
+---
+
+```{r}
+#| label: setup
+library(ggplot2)
+
+# Annual summaries from the Green Rides analysis. Missing years are left out.
+fleet <- data.frame(year = 2022:2025, vehicles = c(1730, 5768, 11651, 23161))
+air <- data.frame(year = 2021:2024, no2 = c(15.68, 14.73, 15.51, 14.11))
+paired <- merge(fleet, air, by = "year")
+stopifnot(identical(paired$year, 2022:2024))
+counts <- function(x) format(x, big.mark = ",", scientific = FALSE, trim = TRUE)
+plot_style <- theme_minimal(base_size = 12) +
+  theme(panel.grid.minor = element_blank(),
+        plot.title = element_text(face = "bold", colour = "#17334D"),
+        axis.title = element_text(colour = "#17334D"))
+```
+
+# Motivations and importance of the analysis
+
+Air quality is an important environmental factor for every human being on Earth. Particularly, susceptible individuals include those living in dense urban areas, young children, the elderly, the immunocompromised, individuals with cardiac issues, etc. Because of the breadth of people impacted by air quality many large urban areas such as New York City, London, Tokyo, etc, have passed legislation to address air quality issues to improve the quality of life for their residents.
+
+Notably, New York State and New York City have adopted two key measures to deal with motor vehicles' impacts on air quality: the NYSERDA Fast-Charger Planning Law (A.05052C / S.04830-C) and the New York City Green Rides Initiative. In our analysis we aim to ascertain the relationship between Air Quality in New York City and Government Initiatives for Electric Vehicle Adoption and Infrastructure.
+
+Understanding this relationship is extremely significant for understanding the impact these policies have on New York City residents and creating next steps to continue this work of introducing more electric vehicles on the road. Alternatively, if heightened adoption of electric vehicles is ineffective in improving air quality, this analysis serves as evidence as such and creates space for research into other initiatives that may be more effective.
+
+## Policy background
+
+Since 2007, the state and city have established recent initiatives to improve air quality. On April 12, 2016, the state directed the New York State Energy Research and Development Authority (NYSERDA) to create a rebate program for electric vehicles within one year. Accordingly, NYSERDA launched the Drive Clean Rebate Program on March 21, 2017.
+
+Drive Clean Rebate is New York State's main electric vehicle purchase subsidy. The subsidy is deducted directly from the purchase price: the dealers deduct the full subsidy amount from the vehicle price and then claim it from NYSERDA. Passenger or commercial electric vehicles that are purchased or leased for at least 36 months are qualified. Therefore, it's more like a continuous background support on EV numbers.
+
+The Inflation Reduction Act (IRA) version: in 2022, the Biden administration signed the Inflation Reduction Act, renaming the existing federal credit the "Clean Vehicle Credit". It comes with a maximum \$7,500 for new vehicles. The new rules eliminated the cumulative sales cap of 200,000 vehicles per automaker but added requirements for North American assembly, battery component sourcing, and caps on buyer income and vehicle price. Used electric vehicles are eligible for a 30% credit, up to \$4,000; the commercial clean vehicle credit is also commonly used for leased vehicles. The battery component sourcing requirements apply to vehicles placed in service after April 18, 2023. The credit was planned to last until the end of 2032, but the One Big Beautiful Bill Act, signed in July 2025, brought the expiration date forward to September 30, 2025.
+
+For for-hire vehicles, we used October 18, 2023, as the benchmark date for the Green Rides Initiative.
+
+# How the specific analyses address the motivating question
+
+Our analysis has a multi-pronged approach to understanding this relationship: first we calculate the number of electric vehicles registered in each borough; second, compute the number of electric vehicles claiming rebates from New York State's Drive Clean Rebate Program by borough; third, determine how licensed electric for-hire vehicles changed before and after implementation of New York City's Green Rides Initiative; fourth, figure the number of public charging stations for every electric vehicle in each borough; and finally, assess how air quality has changed as the number of electric vehicles increased in each borough.
+
+## Specific Question 1: How many EVs are registered in each borough?
+
+To study the adoption of electric vehicles, obviously the total number of EVs on the road is the first question we need to understand.
+
+![Registered EVs in New York City by borough, 2021–2025. Source: Atlas EV Hub, NY DMV registration snapshots.](./ev_registrations_by_borough.png){#fig-ev-registrations}
+
+![Net new EV registrations by borough, 2021–2025.](./net_new_ev_registrations.png){#fig-net-new-evs}
+
+As we can see, 2023 was the fastest growth in new EVs, with 24,224 new vehicles created citywide. The number of new vehicles gradually decreased in the following two years, reaching only 9,632 in 2025. Queens saw a surge of 12,387 vehicles in 2023, several times more than other years. This is consistent with the peak seen in the subsidy data for 2023; it is related to a large number of ride-hailing drivers switching to electric vehicles.
+
+Moreover, in 2025 the growth rate slowed fast, with the citywide net increase dropping from 18,641 in 2024 to around 9,600 vehicles. Manhattan's share is shrinking: in 2021 it ranked second in EV numbers, but by 2025 it had only slightly more than Staten Island.
+
+In summary, the peak in 2023, coupled with the Drive Clean Rebate and the implementation of the IRA regulations, led to a significant increase in EV ownership. The noticeable slowdown in 2025 coincides with the early termination of the federal credit. Furthermore, the TLC's concentrated issuance of EV licenses and its push for charging station construction also overlapped in time, which is discussed below.
+
+## Specific Question 2: How many electric vehicles received rebates in each borough?
+
+We analyzed whether annual increases of electric vehicles in New York City between 2021 and 2025 correlated to a decrease of nitrogen dioxide or other pollutants from gasoline vehicles.
+
+As of September 30, 2026, a total of 43,586 electric vehicles (34,899 battery and 8,687 plug-in hybrids) had rebate claims submitted from 2021 to 2025 in the five boroughs:
+
+- **Bronx:** 206 to 1,240 battery and 83 to 261 plug-in hybrids
+- **Brooklyn:** 662 to 3,043 battery and 265 to 701 plug-in hybrids
+- **Manhattan:** 518 to 1,411 battery and 209 to 376 plug-in hybrids
+- **Queens:** 957 to 5,212 battery and 424 to 1,080 plug-in hybrids
+- **Staten Island:** 320 to 1,130 battery and 85 to 557 plug-in hybrids
+
+## Specific Question 3: How did licensed electric for-hire vehicles change around Green Rides?
+
+**How did the number of licensed electric for-hire vehicles change before and after NYC adopted the Green Rides Initiative?**
+
+The city recorded 1,730 licensed electric for-hire vehicles in 2022 and 23,161 in 2025. That means the count grew more than thirteen times. The air quality results were less consistent. During the three years with both measures available, nitrogen dioxide rose one year and fell the next.
+
+```{r}
+#| label: fig-fleet
+#| fig-width: 7
+#| fig-height: 4.2
+#| fig-cap: "Annual electric for-hire vehicle counts from the NYC TLC project data. The shaded band marks the transition year."
+ggplot(fleet, aes(year, vehicles)) +
+  annotate("rect", xmin = 2022.5, xmax = 2023.5, ymin = -Inf,
+           ymax = Inf, fill = "#EAF1F5") +
+  geom_line(colour = "#08796B", linewidth = 1.1) +
+  geom_point(colour = "#08796B", size = 3.5) +
+  geom_text(aes(label = counts(vehicles)), vjust = -1, fontface = "bold") +
+  scale_x_continuous(breaks = fleet$year, expand = expansion(add = .35)) +
+  scale_y_continuous(limits = c(0, 26000), labels = counts) +
+  labs(title = "Electric vehicle counts rose every year",
+       x = NULL, y = "Licensed electric for-hire vehicles") +
+  plot_style
+```
+
+By 2024, the count had reached 11,651, an increase of 9,921 vehicles over 2022. It nearly doubled again between 2024 and 2025. The largest increase came in that final year, when the count rose by 11,510 vehicles.
+
+These figures show how much the fleet changed around the policy date. With only one full year of earlier data, we could not establish how quickly adoption was growing before Green Rides or estimate how much growth would have occurred without it.
+
+By examining changes in the number of licensed electric for-hire vehicles before and after the introduction of the Green Rides Initiative, this analysis helps establish whether the city experienced meaningful progress toward transportation electrification. **The clearest finding was the growth in electric for-hire vehicles.**
+
+## Specific Question 4: How many public charging stations are there for every vehicle in each borough?
+
+EV charging stations are categorized into 3 levels: level 1 charge, level 2 charge, and level 3 (also known as Direct Current Fast Charging (DC)) charge. The 3 levels provide different rates of charging. For efficiency, most public EV charging stations utilize level 2 and 3 charges. According to the NYC Department of Transportation, the 3 levels charge at these rates:
+
+* Level 1: 5 miles of range per hour
+* Level 2: 20 miles of range per hour
+* Level 3 (DC Fast): 30 miles of range per 10 minutes
+
+The program that NYC develops to build a comprehensive network of publicly accessible level 2 and DC fast chargers is known as PlugNYC. A level 2 station offers higher rate AC charging through 240V, in comparison to level 1. The nature of level 2 charging stations allows EV owners to charge their vehicle(s) at home, at work, or at street. DC fast chargers are most suited to be installed at a gas station given their high voltage demand, and they need equipment that can supply rapid charging in heavy-traffic corridor areas. However, most PHEVs on the market do not work with DCFC.
+
+From 2021 to 2025, NYC's public charging records grew about 2.7x while registered EVs grew about 4.2x, so charging access per EV fell in every borough except Manhattan, which stayed roughly flat. Citywide, registered EVs and cumulative charging records rose almost in lockstep (r = 0.984, R² = 0.969), yet EVs grew faster.
+
+Manhattan is far ahead; Staten Island is far behind. Manhattan is the borough with the most charging records from start to end: it holds about 43% of the 2025 total (1,605 of 3,699). In 2021, Manhattan had 144 charging records per 1,000 EVs, compared with 59 in the Bronx, 56 in Brooklyn, 42 in Queens, and about 20 in Staten Island. By 2025, those numbers had dropped to 138 in Manhattan, 52 in the Bronx, 39 in Brooklyn, 28 in Queens, and about 9 in Staten Island.
+
+![Public charging records per 1,000 registered EVs by borough, 2021–2025.](./charging_records_per_1000_evs.png){#fig-charging}
+
+Across all the five boroughs, the ratio of EV charging stations to EV registrations is low. The ratio fell between 2021 and 2025 in all five boroughs, only slightly in Manhattan, which means the resource is not abundant; supply cannot fulfill demand as the accessibility to charging stations decreases as the EV registrations increase.
+
+## Specific Question 5: Has air quality improved as the number of electric vehicles increased in each borough?
+
+We measure improvement in air quality as a negative or near zero average rate of change over the period 2020–2025 for air pollutants associated with car emissions such as nitrogen dioxide (NO~2~), fine particulate matter (PM2.5), and ozone (O~3~).
+
+In order to ascertain the relationship between air quality and the number of electric vehicles from New York State's Drive Clean Rebate Program, the average rate of change for both was calculated, then the correlation coefficient between them was determined for each borough and pollutant across years. Coefficients are labelled Weak, Moderate or Strong using cut-offs of 0.40 and 0.80. As a secondary check, we also asked the question across boroughs: do boroughs where EV rebates grew faster, on average, also see bigger pollution changes? With only five boroughs per pollutant this is very coarse, so we treat it as supporting context only.
+
+Among the three tracked pollutants, nitrogen dioxide had the weakest positive correlations, per borough, between the rate at which EV ownership has increased through the Drive Clean Rebate Program and the rate of change in that pollutant in New York City's air. Fine particulates had positive correlations in Staten Island, Queens, Bronx, and Brooklyn and a single negative correlation in Manhattan. Finally, ozone had the strongest positive correlations, with moderate to strong positive correlations in Brooklyn, Manhattan, Staten Island, and Queens, with only the Bronx having a weak negative correlation between the rate at which EV ownership has increased and the rate at which ozone has been detected in the air over the observed period.
+
+Additionally, we observed that in all of the boroughs, as EV ownership increased, nitrogen dioxide showed negative average rates of change, but this has largely coincided with positive average rates of change in ozone and fine particulate matter in each borough.
+
+From our observations, growth in EV rebates is only modestly associated with air quality in New York City, most clearly for nitrogen dioxide, which had the weakest positive correlations and negative average rates of change. The same cannot be said of fine particulates and ozone. Both have seen positive average rates of change in every borough, and positive correlations for four out of the five boroughs. Because these are correlations across a handful of years, they cannot show that the rebate program caused any change.
+
+From our research we can conclude that air quality has only slightly improved as the number of electric vehicles has increased in each borough, as few negative correlations between electric vehicle ownership rate of change and air pollution rate of change were found, and only modest negative changes in nitrogen dioxide were found, with fine particulates and ozone increasing yearly on average.
+
+## How the findings fit together
+
+Although electric for-hire vehicle adoption increased substantially, our collective findings revealed limited and mixed evidence of improvements in air quality during this period. This means that additional factors influence environmental outcomes and that longer observation may be necessary to assess the effectiveness of these initiatives.
+
+# Choice of data and limitations
+
+## Strengths
+
+For our overarching and specific questions, we used the New York State and New York City open data websites as primary sources. One strength of the sources is that data on electric vehicles and air quality are collected on a large scale by the state and city to enable the public to make informed decisions. Both governments present the type and location of vehicles; and common air pollutants, such as nitrogen dioxide, measured under federal standards. They publish their data through the Socrata Open Data Platform so the public can download data in formats like Excel. Electric vehicle and air quality data are mostly updated daily or monthly.
+
+## Data sources by question
+
+- **Registered EVs (SQ1).** Our data comes from the Atlas EV Hub. We use the snapshot closest to January 1st of the following year as the total for the previous year. For example, the snapshot for the end of 2025 is from January 5th, 2026.
+- **EV rebates (SQ2, SQ5).** The EV measure comes from the NYSERDA Drive Clean Rebate dataset, which has one row per rebate application. We use the submission date as the date of an electric vehicle "adoption", because applications are only submitted when making a lease or purchase of an electric vehicle, making them directly tied to ownership and use of an electric vehicle. We use it because it is a reliable dataset not influenced by inflation of adoption metrics as is common in reports done by manufacturers such as Tesla. This is also a practical choice as it is the only source we have with a ZIP code and a date for each vehicle.
+- **Electric for-hire vehicles (SQ3).** We used annual counts from the NYC Taxi and Limousine Commission (TLC). We counted vehicles because the licensing records describe vehicles, and more than one driver can use the same car. We also avoided using a current list of active licenses to estimate earlier totals because vehicles that left service could be missing from that list. We used October 18, 2023, as the policy benchmark. Since the annual figures combine months before and after that date, we treated 2023 as a transition year. We compared 2022, the last full year before the benchmark, with 2024 and 2025, the two full years afterward.
+- **Public charging (SQ4).** Public NYC charging station records, 2021–2025, compared against registered EVs per borough.
+- **Air quality (SQ5).** The air-quality data come from the NYC Environment & Health Data Portal. The dataset contains much more than ambient pollutant concentrations. Our question is about air pollution associated with car emissions, so we removed groups of indicators that measure something else, such as health outcomes (asthma visits, hospitalizations, deaths), which are consequences of poor air quality, not air quality itself; boiler emissions, which come from building heating; and traffic density, which measures vehicle activity.
+
+## Weaknesses
+
+On the other hand, one weakness of the sources is some historical data are unavailable. For example, license expiration dates of electric for-hire vehicles before 2026 cannot be found. Furthermore, datasets have incomplete fields or blank cells for the type of for-hire vehicles or location of electric vehicles that received rebates. Moreover, a granularity mismatch exists between datasets, in which the same data are reported at different levels. One example is the state reports charging stations by city while the city presents them by borough and city.
+
+## Opportunities
+
+Despite the weaknesses, we had opportunities to address them for our overarching and specific questions. We limited our scope from 2021 to 2025 to account for unavailable historical data. In addition, we used data from the Atlas EV Hub, a private research website, and New York City Taxi and Limousine Commission reports to find the number of registered or licensed electric vehicles. To resolve a granularity mismatch, we aggregated and cross-referenced datasets by common fields representing boroughs.
+
+The two datasets used for SQ5 describe location in New York City differently. Rebates are recorded by ZIP code, while the air-quality data is reported for health-reporting areas (United Hospital Fund neighborhoods, "UHF"), community districts, boroughs, and the whole city. We chose the borough as the shared unit: it is the finest level that both datasets can be mapped onto, and it gives a small number of units that are easy to communicate. The NYC Department of Health publishes which ZIP codes make up each of the 42 UHF neighborhoods, so we transcribed that table to assign each rebate to a borough.
+
+## Threats and analytical limitations
+
+Although we addressed the weaknesses, threats would exist when analyzing the relationship between air quality and the state and city programs for electric vehicles. One of them is data reporting or publication lag, which is the time difference between collecting and recording or publishing data. Every two months, the state updates cumulative data on electric vehicles that received rebates. Other threats are that a dataset or agency report may disappear from the website; or noise of random meaningless or corrupted data, caused by a glitch or human error, can distort an underlying pattern.
+
+Specific limitations of our analyses:
+
+- **ZIP weighting.** Splitting each air-quality area's ZIP list repeats a record once for every ZIP in its area. So when averaging within a borough, geographies with more ZIP codes carry more weight. This is accepted due to its simplicity and transparency, but it is a limitation for the results of this analysis.
+- **Dropped geographies.** The community-district (CD) geography has no ZIP crosswalk, so it could not be joined for this analysis. Rebates whose ZIP is not in the crosswalk get no borough and are dropped.
+- **Year-over-year gaps.** Borough-years with zero rebates are omitted, so a gap would make "the previous year" more than one year earlier. Counts in this period are large enough that this is unlikely to matter, but it is an assumption of the year-over-year calculation.
+- **Short pre-period for Green Rides.** With only one full year of earlier data, we could not establish how quickly adoption was growing before Green Rides or estimate how much growth would have occurred without it. Three annual observations offer too little evidence to attribute the change in citywide air quality to Green Rides.
+- **Small sample of years.** When we compared the year's changes, the correlation between EV growth and air quality was weak, and with only a few years per borough the correlations are sensitive to any single year.
+
+# Relation to prior work
+
+The benefit of EVs for air quality is mainly lower nitrogen dioxide (NO~2~), which relates to tailpipe exhaust. This makes electric vehicles a good target of public incentives for the government.
+
+In the study by Eckel et al. (2026), the researchers used satellite measurements from the Tropospheric Monitoring Instrument (TROPOMI) and tested about 1,700 California neighborhoods (1,692 ZIP code areas), using registration data from the state's Department of Motor Vehicles. They found that from 2019 to 2023, rising EV registrations were clearly associated with lower nitrogen dioxide: NO~2~ levels dropped by 1.1% for every 200 electric vehicles added in each neighborhood. It also explained EVs could not be expected to clean up all the pollutants. The heavier EVs may emit more PM2.5 than gasoline cars, because the EV still releases particles from brake, tire and road wear. In addition, ozone is not emitted into the air directly. It only forms from other pollutants irradiated by sunlight, and the reaction depends on weather.
+
+This also matches our result: we tracked three pollutants, and nitrogen dioxide was the only one that declined on average, and it fell in all boroughs. Although PM2.5 and ozone didn't follow the same path as nitrogen dioxide, we can't separate the effect of EVs from everything else. We think this is not a contradiction, because the California study compared over a thousand communities across years, and our analysis only compared limited data. Especially on New York's streets, EVs still have a small share of the vehicles.
+
+Our pollutant-specific results are consistent with how these pollutants relate to vehicles. Nitrogen dioxide is a direct byproduct of emissions from cars using fossil fuels, so if there are fewer gas powered vehicles and more electric vehicles on the road there will be less nitrogen dioxide in the air over time. Fine particulate matter may have increased because electric vehicles still grind down the asphalt and make it airborne, so an increased number of vehicles still creates fine particulate matter regardless of fuel type. Similarly, ozone's relationships may be associated with outside environmental factors such as heat and amount of sunlight, as the interaction between nitrogen oxides, volatile organic compounds, sunlight, and heat creates ground level ozone. It could be postulated that even if there are more electric vehicles, ozone may still increase due to higher average temperatures from climate change interacting with emissions from remaining gas powered vehicles.
+
+![EV rebates vs. air quality by borough for a single year of data, by pollutant.](./ev_rebates_vs_air_quality.png){#fig-rebates-air}
+
+The benefit of an EV also depends on how its electricity is generated. A 2019 study by the MIT Energy Initiative shows that the same EV charging in Washington state emitted 70% fewer lifecycle emissions than when charged in West Virginia. This is because the electric grid in Washington is almost 90% less carbon intensive.
+
+Our project adds to the view from NYC. We linked the government subsidies, ride-hailing electrification, and charging infrastructure together, and took all factors into consideration.
+
+# Potential next steps
+
+## Finer geography and better controls
+
+A useful next step would be to compare monthly air quality readings in neighborhoods with different levels of electric for-hire vehicle activity while accounting for weather and traffic volume. More broadly, we should gather data at the community level, rather than the borough, to detect the effect of EV adoption, as the California study did.
+
+## Where new charging stations go
+
+In August 2026, NYC announced that "Agency will add 600 new charging points in high-density neighborhoods that lack access, with concentration of TLC drivers," and that "New Yorkers can provide feedback on potential new charging sites online." "The expansion also seeks to provide access to public charging in low- and moderate-income communities where private charging companies have made few investments." On the existing curbside chargers, it says: "Utilization is high across all neighborhood income levels, and four of the five highest utilized stations are in zip codes with high concentrations of TLC drivers, in Upper Manhattan, the Bronx and Queens." Future work could test whether these new sites raise charging access per EV in the boroughs where it has been falling.
+
+## Three levels of planning
+
+EV infrastructure planning expands into rural areas for bigger impact. There are 3 levels of planning: corridor level, community level, and site level planning.
+
+Depending on the local needs, one or more of the level plannings may be implemented. For example, if the area needs to support highway drivers in inter-regional travels, then corridor level planning can optimize the EV infrastructure construction process. However, if the area needs to support a specific location in a town, then you can combine community and site levels planning. If the need is simply to support the overall region's or town's drivers, then use community level planning for efficiency.
+
+The organization(s) behind each project affects the planning. State DOTs and Tribal governments are more likely to pursue a corridor level planning. Whereas, entities and contractors prefer using site level planning to build charging stations in workplaces, multi-unit dwellings, single family homes, parking lots, etc.
+
+* **Corridor level:** In rural areas, corridor level planning is a relatively better approach because it ultimately provides nationwide coverage. Corridor level offers rural areas the opportunity to tap into broader regional or even national bases. However, to meet the needs of the massive traffic, corridor charging must be fast, thus as mentioned earlier, DCs are most commonly seen installed in corridors. This implies that equipment expenses are high and electric grid infrastructures are required.
+* **Site level:** Site level planning requires partnerships, either regional coalitions or national level organizations. It also requires 3 phase power, wired broadband, or cellular service in some rural areas.
+* **Community level:** Community level planning requires a pool of well developed electric grid and telecommunication supply.
+
+## What is driving installation, and funding
+
+Future work needs to consider what is driving the installation of EV infrastructure and how much impact it has, including the carbon intensity of the grid that powers it. Regardless of which level of charging station is built, there needs to be significant capital in place. A variety of federal, state, and local funding and financing options can be used.
+
+## Other initiatives
+
+If heightened adoption of electric vehicles continues to show little effect on PM2.5 and ozone, future research should look into other initiatives that may be more effective for those pollutants. A longer observation period will also be needed, especially to see how the 2025 slowdown in EV registrations after the federal credit ended plays out.
+
+# References {.unnumbered}
+
+- Eckel, S. P., Chen, F., Silva, S. J., Goldberg, D. L., Johnston, J., Palinkas, L. A., Campos, A., Franco, W., & Garcia, E. (2026). Zero-emissions vehicle adoption and satellite-measured NO~2~ air pollution in California, USA, from 2019 to 2023: a longitudinal observational study. *The Lancet Planetary Health*, 10(1), 101379. <https://doi.org/10.1016/j.lanplh.2025.101379>
+- NYC Department of Health and Mental Hygiene. UHF Codes (ZIP code table). <https://www.nyc.gov/assets/doh/downloads/pdf/ah/zipcodetable.pdf>
+- NYC Department of Transportation. Electric Vehicles: Charging. <https://www.nyc.gov/html/dot/html/motorist/electric-vehicles.shtml#/charging>
+- NYC Department of Transportation (2026). Expansion of curbside electric vehicle charging. <https://www.nyc.gov/html/dot/html/pr2026/expansion-of-curbside-electric-vehicle-charging.shtml>
+- U.S. Department of Transportation. EV Charging Infrastructure: Climate Strategies that Work. <https://www.transportation.gov/sites/dot.gov/files/2024-12/EV%20Charging%20Infrastructure%20-%20Climate%20Strategies%20that%20Work.pdf>
+- U.S. Department of Transportation. Rural EV Toolkit: EV infrastructure planning. <https://www.transportation.gov/rural/ev/toolkit/ev-infrastructure-planning>
+- U.S. Department of Transportation. Rural EV Toolkit: EV infrastructure funding and financing. <https://www.transportation.gov/rural/ev/toolkit/ev-infrastructure-funding-and-financing>
+- Data: NYSERDA Electric Vehicle Drive Clean Rebate Data (Beginning 2017); NYC Environment & Health Data Portal, Air Quality; NYC Taxi and Limousine Commission; Atlas EV Hub.
