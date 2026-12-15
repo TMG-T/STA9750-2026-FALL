@@ -1,0 +1,567 @@
+---
+title: "Has air quality improved as the number of electric vehicles increased in each borough?"
+author:
+  - Timothy Golubowski
+format:
+  html:
+    toc: true
+    code-fold: true
+    code-tools: true
+    embed-resources: true
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+## Introduction 
+Air quality is an important environmental factor for every human being on Earth. Particularly, susceptible individuals include those living in dense urban areas, young children, the elderly, the immunocompromised, individuals with cardiac issues, etc. Because of the breadth of people impacted by air quality many large urban areas such as New York City, London, Tokyo, etc, have passed legislation to address air quality issues to improve the quality of life for their residents.
+
+Notably, New York City has passed two key pieces of legislation to deal with motor vehicle's impacts on air quality through the NYSERDA Fast-Charger Planning Law (A.05052C / S.04830-C), and the New York City Green Rides initiative In our analysis we aim to ascertain the  the relationship between Air Quality in New York City and Government Initiatives for Electric Vehicle Adoption and Infrastructure.
+
+Our analysis has a multi-pronged approach to understanding this relationship, first we will calculate the number of electric vehicles registered in each borough, second compute the number of electric vehicles claiming rebates from the Green Rides Initiative by borough, third determine how licensed electric for hire vehicles changed before and after implementation of New York City's Green Rides Initiative, fourth figure the number of public charging stations for every electric vehicle in each borough, and finally assess how has air quality improved as the number of electric vehicles increased in each borough. 
+
+Understanding the relationship between Air Quality in New York City and Government Initiatives for Electric Vehicle Adoption and Infrastructure is extremely significant for understanding the impact these legislation have on New York City residents and creating next steps to continue this work of introducing more electric vehicles on the road. Alternatively, if heightened adoption of electric vehicles is ineffective in improving air quality, this analysis serves as evidence as such and creates space for research into other initiatives that may be more effective. 
+
+# Data preparation 
+
+The following section builds the table used for the analysis to answer Specific Question 4.
+
+The process for building this table was to load the two source datasets (EV rebates and air quality), create crosswalks so that both datasets can be joined by borough, keep only the air-quality indicators relevant to vehicle emissions, turn both series into year-over-year change per borough, and finally join them into one table, for analysis.
+
+## Setup and analysis settings
+
+Every tunable variable in the analysis is defined here, and referred to by the name given in the code block below. This is done so if a similar analysis is decided for different start years or thresholds for correlations this would be the only code needing to be changed. 
+
+```{r}
+#| label: setup
+#| code-summary: Libraries and analysis settings
+
+library(tidyverse)   # dplyr, tidyr, stringr, tibble, ggplot2 all goodies for tidy data
+library(lubridate)   # date parsing (mdy) and year extraction
+library(gt)          # formatted (pretty) tables
+
+
+# Data stored on member's machine due to API querying issues. 
+data_dir <- "/Users/timothygolubowski/STA9750-2026-FALL"
+
+ev_rebate_path   <- file.path(data_dir,
+  "NYSERDA_Electric_Vehicle_Drive_Clean_Rebate_Data__Beginning_2017_20260927(in).csv")
+air_quality_path <- file.path(data_dir,
+  "Air_Quality_and_Health_Impacts_20261025.csv")
+
+stopifnot(file.exists(ev_rebate_path), file.exists(air_quality_path))
+
+# Analytical choices 
+# First year of data used. 
+# year can only supply a level because a year-over-year change needs a prior year.
+analysis_start_year <- 2020
+
+# Cut-offs used to describe the size of a correlation coefficient (|r|).
+strong_cutoff   <- 0.80   # |r| >= 0.80 -> "Strong"
+moderate_cutoff <- 0.40   # |r| >= 0.40 -> "Moderate"; anything smaller is "Weak"
+```
+
+## EV rebate data
+
+The EV measure comes from the NYSERDA Drive Clean Rebate dataset, which has one row per rebate application. 
+
+We use the submission date as the date of an electric vehicle "adoption". The logic being that this is a metric shows electric vehicle adoption because there are only submitted when making lease or purchase of an electric vehicle, making them directly tied to ownership and use of an electic vehicle. 
+
+```{r}
+#| label: load-ev-rebates
+#| code-summary: Load NYSERDA EV rebate data and fix column types
+
+EV_REBATE_DATA <- read.csv(ev_rebate_path) |>
+  mutate(
+    Data.through.Date = mdy(Data.through.Date),   # stored as month/day/year 
+    Submitted.Date    = mdy(Submitted.Date),
+    Annual.Petroleum.Reductions..gallons. = as.double(Annual.Petroleum.Reductions..gallons.)
+  )
+```
+
+## Air quality data
+
+The air-quality data come from the NYC Environment & Health Data Portal export. `Time.Period` is stored as text in the export, so it is converted to an integer year so that it can be sorted and filtered numerically. The value column is renamed `pollutant_value` so its meaning is obvious at the point of use. The original name, `Data.Value`, was unclear to what it represented.
+
+```{r}
+#| label: load-air-quality
+#| code-summary: Load air quality data
+
+air_quality <- read.csv(air_quality_path) |>
+  mutate(
+    Time.Period = as.integer(Time.Period),
+    Start_Date  = as.Date(Start_Date, format = "%d/%m/%Y")   # day/month/year text
+  ) |>
+  rename(pollutant_value = Data.Value)
+```
+
+## Putting both datasets on a common geography
+
+The two datasets describe location in New York City differently. Rebates are recorded by ZIP code, while the air-quality data is reported for health-reporting areas (United Hospital Fund neighborhoods, "UHF"), community districts, boroughs, and the whole city. 
+
+To compare them we need a shared geographical unit. We chose the borough: it is the finest level that both datasets can be mapped onto, and it gives a small number of units that are easy to communicate.
+
+The NYC Department of Health publishes which ZIP codes make up each of the 42 UHF neighborhoods, so we transcribe that table and reshape it so
+that there is one row per UHF-code and ZIP pair.
+
+```{r}
+#| label: uhf-zip-crosswalk
+#| code-summary: UHF42 to ZIP code crosswalk (transcribed from NYC DOHMH)
+
+# Source: NYC DOHMH "UHF Codes" table
+# https://www.nyc.gov/assets/doh/downloads/pdf/ah/zipcodetable.pdf
+uhf42_zip <- tribble(
+  ~uhf_code, ~zip_codes,
+  # Bronx
+  "101", "10463, 10471",
+  "102", "10466, 10469, 10470, 10475",
+  "103", "10458, 10467, 10468",
+  "104", "10461, 10462, 10464, 10465, 10472, 10473",
+  "105", "10453, 10457, 10460",
+  "106", "10451, 10452, 10456",
+  "107", "10454, 10455, 10459, 10474",
+  # Brooklyn
+  "201", "11211, 11222",
+  "202", "11201, 11205, 11215, 11217, 11231",
+  "203", "11213, 11212, 11216, 11233, 11238",
+  "204", "11207, 11208",
+  "205", "11220, 11232",
+  "206", "11204, 11218, 11219, 11230",
+  "207", "11203, 11210, 11225, 11226",
+  "208", "11234, 11236, 11239",
+  "209", "11209, 11214, 11228",
+  "210", "11223, 11224, 11229, 11235",
+  "211", "11206, 11221, 11237",
+  # Manhattan
+  "301", "10031, 10032, 10033, 10034, 10040",
+  "302", "10026, 10027, 10030, 10037, 10039",
+  "303", "10029, 10035",
+  "304", "10023, 10024, 10025",
+  "305", "10021, 10028, 10044, 10128",
+  "306", "10001, 10011, 10018, 10019, 10020, 10036",
+  "307", "10010, 10016, 10017, 10022",
+  "308", "10012, 10013, 10014",
+  "309", "10002, 10003, 10009",
+  "310", "10004, 10005, 10006, 10007, 10038, 10280",
+  # Queens
+  "401", "11101, 11102, 11103, 11104, 11105, 11106",
+  "402", "11368, 11369, 11370, 11372, 11373, 11377, 11378",
+  "403", "11354, 11355, 11356, 11357, 11358, 11359, 11360",
+  "404", "11361, 11362, 11363, 11364",
+  "405", "11374, 11375, 11379, 11385",
+  "406", "11365, 11366, 11367",
+  "407", "11414, 11415, 11416, 11417, 11418, 11419, 11420, 11421",
+  "408", "11412, 11423, 11432, 11433, 11434, 11435, 11436",
+  "409", "11004, 11005, 11411, 11413, 11422, 11426, 11427, 11428, 11429",
+  "410", "11691, 11692, 11693, 11694, 11695, 11697",
+  # Staten Island
+  "501", "10302, 10303, 10310",
+  "502", "10301, 10304, 10305",
+  "503", "10314",
+  "504", "10306, 10307, 10308, 10309, 10312"
+) |>
+  separate_rows(zip_codes, sep = ",\\s*") |>   
+  rename(zip_code = zip_codes)
+```
+
+A geography's ID can bundle several UHF42 codes, so we extract every three-digit code in the ID, look up each one's ZIP codes, and collect them back into one ZIP list per geography.
+
+```{r}
+#| label: geo-zip-lookup
+#| code-summary: ZIP codes belonging to each air-quality geography
+
+geo_zip_lookup <- air_quality |>
+  distinct(Geo.Type.Name, Geo.Join.ID, Geo.Place.Name) |>
+  filter(Geo.Type.Name %in% c("UHF34", "UHF42")) |>        # only if have crosswalk
+  mutate(uhf_code = str_extract_all(as.character(Geo.Join.ID), "\\d{3}")) |>
+  unnest_longer(uhf_code) |>
+  left_join(uhf42_zip, by = "uhf_code", relationship = "many-to-many") |>
+  group_by(Geo.Type.Name, Geo.Join.ID, Geo.Place.Name) |>
+  summarise(
+    zip_code = paste(sort(unique(zip_code)), collapse = ", "),
+    .groups = "drop"
+  )
+```
+
+Borough is read from the first digit of the geography ID, so it is an easy place to make an error, so each is hardcoded. UHF codes: 1 = Bronx, 2 = Brooklyn, 3 = Manhattan, 4 = Queens, 5 = Staten Island. Community-district codes: 1 = Manhattan, 2 = Bronx, 3 = Brooklyn, 4 = Queens, 5 = Staten Island.
+
+Borough-level rows already carry the borough name, and citywide rows have no borough (`NA`), excluding them from later comparison.
+
+```{r}
+#| label: geo-borough-lookup
+#| code-summary: Borough of each air-quality geography
+
+uhf_boroughs <- c("1" = "Bronx", "2" = "Brooklyn", "3" = "Manhattan",
+                  "4" = "Queens", "5" = "Staten Island")
+cd_boroughs  <- c("1" = "Manhattan", "2" = "Bronx", "3" = "Brooklyn",
+                  "4" = "Queens", "5" = "Staten Island")
+
+geo_borough_lookup <- air_quality |>
+  distinct(Geo.Type.Name, Geo.Join.ID, Geo.Place.Name) |>
+  mutate(
+    first_digit = substr(as.character(Geo.Join.ID), 1, 1),
+    borough = case_when(
+      Geo.Type.Name %in% c("UHF34", "UHF42") ~ unname(uhf_boroughs[first_digit]),
+      Geo.Type.Name == "CD"                  ~ unname(cd_boroughs[first_digit]),
+      Geo.Type.Name == "Borough"             ~ Geo.Place.Name,
+      TRUE                                   ~ NA_character_   # Citywide
+    )
+  ) |>
+  select(Geo.Type.Name, Geo.Join.ID, Geo.Place.Name, borough)
+```
+
+After joining, each air quality record carries its ZIP list and its borough. We then split the ZIP list so that each record has one row per ZIP. This long form is what lets us match rebate ZIPs to boroughs further down.
+
+```{r}
+#| label: attach-lookups
+#| code-summary: Attach ZIP and borough to the air quality data
+
+join_keys <- c("Geo.Type.Name", "Geo.Join.ID", "Geo.Place.Name")
+
+air_quality_zip <- air_quality |>
+  left_join(geo_zip_lookup,     by = join_keys) |>
+  left_join(geo_borough_lookup, by = join_keys)
+
+air_quality_zip_long <- air_quality_zip |>
+  separate_rows(zip_code, sep = ",\\s*")   # one row per ZIP code
+```
+
+::: {.callout-note}
+## A consequence of the one row per ZIP expansion
+Splitting the ZIP list repeats a record once for every ZIP in its area. So when averaging within a borough, geographies with more ZIP codes  carry more weight. This is accepted due to its simplicity and transparency, but it is a limitation for the results of this analysis.
+:::
+
+## Choosing the air quality indicators
+
+The air-quality dataset contains much more than ambient pollutant concentrations. Our question is about air pollution associated with car emissions, so we remove  groups of indicators that measure something else such as, health outcomes (asthma visits, hospitalizations, deaths) these are consequences of poor air quality, not air quality itself, boiler emissions these come from building heating, and traffic density this measures vehicle activity.
+
+We also drop the community-district (`CD`) geography, which has no ZIP crosswalk so it cannot be joined to the aforementioned table for this analysis.
+
+```{r}
+#| label: select-indicators
+#| code-summary: Keep vehicle-related pollutant indicators
+
+health_outcomes <- c(
+  "Asthma emergency department visits due to Ozone",
+  "Asthma emergency department visits due to PM2.5",
+  "Asthma hospitalizations due to Ozone",
+  "Cardiac and respiratory deaths due to Ozone",
+  "Cardiovascular hospitalizations due to PM2.5 (age 40+)",
+  "Deaths due to PM2.5",
+  "Respiratory hospitalizations due to PM2.5 (age 20+)"
+)
+boiler_emissions <- c(
+  "Boiler emissions (NOx)",
+  "Boiler emissions (PM2.5)",
+  "Boiler emissions (SO2)"
+)
+traffic_measures <- c(
+  "Traffic density",
+  "Traffic density (cars)",
+  "Traffic density (trucks)"
+)
+excluded_indicators <- c(health_outcomes, boiler_emissions, traffic_measures)
+
+air_quality_clean <- air_quality_zip_long |>
+  filter(
+    !Name %in% excluded_indicators,
+    Geo.Type.Name != "CD"
+  )
+```
+
+After filtering, the indicators that remain are:
+`r paste(sort(unique(air_quality_clean$Name)), collapse = "; ")`.
+
+## Year over year change in pollution
+
+This question tracks change in pollutant levels, so for each pollutant and borough we average all readings within the year one value per pollutant, borough and year,take the change from the previous year, both as an absolute difference and as a percentage.
+
+We use percentage change as the main measure to lower the dimensionality of each pollutant such as thier units measured in, and baselines. This is also done to keep all pollutants on one scale. 
+
+Only years from `r analysis_start_year` onward are kept.
+
+Two helper functions give the calculation a readable name.
+
+```{r}
+#| label: change-helpers
+#| code-summary: Helper functions for year-over-year change
+
+# assume values are already sorted by year within each group,
+# and  consecutive rows are consecutive years.
+abs_change <- function(x) x - lag(x)
+pct_change <- function(x) (x / lag(x) - 1) * 100
+```
+
+```{r}
+#| label: pollution-by-year
+#| code-summary: Average pollutant level per borough-year and its year-over-year change
+
+pollution_by_year <- air_quality_clean |>
+  filter(Time.Period >= analysis_start_year) |>
+  group_by(Name, borough, Time.Period) |>
+  summarize(pollutant_value = mean(pollutant_value, na.rm = TRUE), .groups = "drop") |>
+  arrange(Name, borough, Time.Period) |>        
+  group_by(Name, borough) |>                    
+  mutate(
+    pollution_diff       = abs_change(pollutant_value),
+    pollution_pct_change = pct_change(pollutant_value)
+  ) |>
+  ungroup()
+```
+
+## Year-over-year change in EV rebates
+
+EV rebate applications are our measure of EV adoption. It counts vehicles whose owners claimed a rebate. We use it because it is a reliable dataset not influenced by inflation of adoption metrics as is common in reports done by manufacturers such as Tesla. This is also a practical choice as it is the only source we have with a ZIP code and a date for each vehicle.
+
+To assign each rebate to a borough we use the ZIP to borough mapping implied by the air quality crosswalk. A ZIP code must belong to exactly one borough, otherwise the join below would duplicate rebates and inflate counts. The `stopifnot()` check enforces this assumption. Rebates whose ZIP is not in the crosswalk get no borough and are dropped.
+
+```{r}
+#| label: zip-borough
+#| code-summary: One borough per ZIP code
+
+zip_borough <- air_quality_zip_long |>
+  filter(!is.na(zip_code), zip_code != "") |>   # ignore no ZIP match
+  distinct(ZIP = zip_code, borough)
+
+stopifnot("A ZIP code maps to more than one borough" = !anyDuplicated(zip_borough$ZIP))
+```
+
+We then count rebates per borough and year, and apply the same year over year logic used for pollution.
+
+```{r}
+#| label: ev-by-year
+#| code-summary: EV rebate counts per borough-year and their year-over-year change
+
+ev_by_year <- EV_REBATE_DATA |>
+  mutate(
+    ZIP  = as.character(ZIP),            # match the character ZIPs in the crosswalk
+    year = year(Submitted.Date)
+  ) |>
+  left_join(zip_borough, by = "ZIP") |>
+  filter(!is.na(borough), year >= analysis_start_year) |>
+  count(borough, year, name = "ev_count") |>
+  arrange(borough, year) |>
+  group_by(borough) |>
+  mutate(
+    ev_diff       = abs_change(ev_count),
+    ev_pct_change = pct_change(ev_count)
+  ) |>
+  ungroup()
+```
+
+::: {.callout-note}
+`count()` omits borough-years with zero rebates, so a gap would make "the previous row" more than one year earlier. Counts in this period are large enough that this is unlikely to matter, but it is an assumption of the `lag()` calculation.
+:::
+
+## Combining the two series
+
+Joining on borough and year gives one row per pollutant, borough and year, with the pollution change and EV change on this same row. We use a left join so that every pollution record is kept. Where there is no EV count (for example, the citywide rows that have no borough), or the EV columns are `NA`  those rows are removed in the next section. The combined table is also saved to disk so that teammates can reuse it.
+
+```{r}
+#| label: combine-series
+#| code-summary: Join pollution and EV change; export the table
+
+air_quality_ev_rebate_data <- pollution_by_year |>
+  left_join(ev_by_year, by = c("borough", "Time.Period" = "year"))
+
+write.csv(air_quality_ev_rebate_data, "air_quality_ev_rebate_data.csv", row.names = FALSE)
+```
+
+# Has air quality improved as the number of electric vehicles in each borough?
+
+## Methodology:
+We are measuring improvement in air quality as a negative or near zero average rate of change over the period `r min(pollution_by_year$Time.Period)`-`r max(pollution_by_year$Time.Period)` for air pollutants associated with car emissions such as nitrogen dioxide(NO$_{2}$), fine particulate matter, and Ozone(O$_{3}$).\
+
+In order to ascertain the relationship between air quality and number of electric vehicles from New York City's electric vehicle rebate program, the average rate of change for both was calculated, then the correlation coefficient between them was determined. Using this coefficient, the relationship between them can be understood and applied to our question. 
+
+### Key analytical choices
+
+Borough was used as the geographical unit for this analysis as it is the only level at which both datasets can be mapped and is easy to communicate. Electric Vehicle rebates were used as a metric for electric vehicle adoption as they are directly tied with use and ownership of an electric vehicle. We use a year over year percentage change because it puts pollutants on a common scale. The correlation is computed for each borough and pollutant across years. Only years with a defined change in series are usable, which removes the first year due to there being no prior year to compare with and any borough-year with no EV data. Finally, coefficients are labelled Weak, Moderate or Strong using the cut-offs of `r moderate_cutoff` and `r strong_cutoff` set at the top of the document.
+
+### Correlation and rate-of-change calculations
+
+First we keep only the years where both changes can be calculated. `is.finite()` removes the `NA` values, and any infinite value produced by dividing by a zero count.
+
+```{r}
+#| label: analysis-data
+#| code-summary: Keep borough-years where both changes are defined
+
+analysis_data <- air_quality_ev_rebate_data |>
+  filter(is.finite(pollution_pct_change), is.finite(ev_pct_change))
+```
+
+Next we summarize each borough and pollutant with its average rate of change in pollution and in EV rebates. These averages are what the bar chart below shows.
+
+```{r}
+#| label: summary-by-borough
+#| code-summary: Average rate of change per pollutant and borough
+
+summary_by_borough <- analysis_data |>
+  group_by(Name, borough) |>
+  summarize(
+    pollution_rate_of_change = mean(pollution_pct_change),
+    EV_rate_of_change        = mean(ev_pct_change),
+    .groups = "drop"
+  )
+```
+
+```{r}
+#| label: correlation-within-borough
+#| code-summary: Within-borough correlations and their strength labels
+
+# Convert a correlation coefficient into a label using the cut-offs defined in the setup chunk.
+describe_correlation <- function(r) {
+  case_when(
+    is.na(r)                    ~ NA_character_,   
+    r >=  1 - 1e-10             ~ "Perfect Positive",
+    r >=  strong_cutoff         ~ "Strong Positive",
+    r >=  moderate_cutoff       ~ "Moderate Positive",
+    r >   0                     ~ "Weak Positive",
+    r ==  0                     ~ "No correlation",
+    r <= -1 + 1e-10             ~ "Perfect Negative",
+    r <= -strong_cutoff         ~ "Strong Negative",
+    r <= -moderate_cutoff       ~ "Moderate Negative",
+    r <   0                     ~ "Weak Negative"
+  )
+}
+
+# Correlations used in heatmap below
+correlation_df <- analysis_data |>
+  group_by(Name, borough) |>
+  summarize(
+    correlation = round(cor(ev_pct_change, pollution_pct_change), digits = 2),
+    n_years     = n(),
+    pollution_rate_of_change = mean(pollution_pct_change, na.rm = TRUE),
+    EV_rate_of_change        = mean(ev_pct_change, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  mutate(correlation_strength = describe_correlation(correlation))
+```
+
+```{r}
+#| label: tbl-correlation-within-borough
+#| tbl-cap: "Correlation between EV rebate growth and pollution change, by pollutant and borough"
+#| code-summary: Correlation table
+
+correlation_df |>
+  gt(groupname_col = "Name") |>
+  fmt_number(columns = c(pollution_rate_of_change, EV_rate_of_change), decimals = 2) |>
+  cols_label(
+    borough                  = "Borough",
+    correlation              = "Correlation",
+    n_years                  = "Years used",
+    pollution_rate_of_change = "Avg. pollution change (%)",
+    EV_rate_of_change        = "Avg. EV rebate change (%)",
+    correlation_strength     = "Strength"
+  )
+```
+
+As a secondary check, we can ask the question across boroughs instead: do boroughs where EV rebates grew faster, on average, also see bigger pollution changes? With only five boroughs per pollutant this is very coarse, so we treat it as supporting context only.
+
+```{r}
+#| label: tbl-correlation-across-boroughs
+#| tbl-cap: "Cross-borough correlation of average rates of change (five boroughs per pollutant)"
+#| code-summary: Cross-borough correlation
+
+correlation_by_pollutant <- summary_by_borough |>
+  group_by(Name) |>
+  summarize(
+    correlation = cor(pollution_rate_of_change, EV_rate_of_change),
+    n_boroughs  = n()
+  )
+
+correlation_by_pollutant |>
+  gt() |>
+  fmt_number(columns = correlation, decimals = 2) |>
+  cols_label(Name = "Pollutant", correlation = "Correlation", n_boroughs = "Boroughs")
+```
+
+## Findings 
+
+```{r}
+#| label: tbl-findings-summary
+#| tbl-cap: "Summary of within-borough correlations by pollutant"
+#| code-summary: Summary of findings by pollutant
+
+correlation_df |>
+  group_by(Name) |>
+  summarize(
+    boroughs_total             = n(),
+    boroughs_positive          = sum(correlation > 0, na.rm = TRUE),
+    boroughs_negative          = sum(correlation < 0, na.rm = TRUE),
+    boroughs_undefined         = sum(is.na(correlation)),
+    median_correlation         = median(correlation, na.rm = TRUE),
+    boroughs_pollution_falling = sum(pollution_rate_of_change < 0)
+  ) |>
+  gt() |>
+  cols_label(
+    Name                       = "Pollutant",
+    boroughs_total             = "Boroughs",
+    boroughs_positive          = "Positive r",
+    boroughs_negative          = "Negative r",
+    boroughs_undefined         = "r undefined",
+    median_correlation         = "Median r",
+    boroughs_pollution_falling = "Boroughs with falling pollution"
+  )
+```
+
+From our research we found that among the three tracked pollutants, nitrogen dioxide has had the weakest positive correlations, per borough, between the rate at which EV ownership has increased from New York City's EV  rebate program and the rate at which pollutants have been emitted into New York City's air. With fine particulates having positive correlations in Staten Island, Queens, Bronx, and Brooklyn and a single negative correlation in Manhattan. Finally, ozone had the strongest positive correlations with with moderate to strong positive correlations in Brooklyn, Manhattan, Staten Island, and Queens, with only the Bronx having a weak negative correlation between the rate at which EV ownership has increased and rate at which ozone has been detected in the air over the observed period.\
+
+@fig-correlation-heatmap shows the same coefficients by borough and pollutant. Blue cells are positive correlations EV rebates and pollution changing in the same direction, red cells are negative ones (the direction that would suggest that EV growth goes with falling pollution), and grey cells could not be computed.
+
+```{r}
+#| label: fig-correlation-heatmap
+#| fig-cap: "Correlation between EV rebate growth and pollution change, by borough and pollutant"
+#| fig-alt: "Heatmap with boroughs on the horizontal axis and pollutants on the vertical axis. Each cell is shaded from red (negative correlation) through white (zero) to blue (positive correlation) and labelled with the coefficient."
+#| code-summary: Heatmap
+
+ggplot(correlation_df, aes(x = borough, y = Name, fill = correlation)) +
+  geom_tile(color = "white", linewidth = 0.8) +
+  geom_text(aes(label = ifelse(is.na(correlation), "NA", sprintf("%.2f", correlation))),
+            size = 3.5) +
+  scale_fill_gradient2(
+    low = "#B2182B", mid = "white", high = "#2166AC",
+    midpoint = 0, limits = c(-1, 1), na.value = "grey85",   # fixed -1..1 scale so colors are comparable
+    name = "Correlation"
+  ) +
+  labs(
+    title    = "Correlation between EV rebate growth and pollution change",
+    subtitle = paste0("Year-over-year % change, ", analysis_start_year, " onward, by borough and pollutant"),
+    x = NULL, y = NULL
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    panel.grid  = element_blank(),
+    axis.text.x = element_text(angle = 30, hjust = 1)
+  )
+```
+
+Additionally, we have observed that in of all of the boroughs the rate at which EV  ownership has increased has seen negative average rates of change in the pollutant nitrogen dioxide, but this has largely coincided with positive average rates of change in the pollutants ozone and fine particulate matter in each borough. 
+
+@fig-rate-of-change-bars shows the average year over year change in each pollutant. Bars below zero indicate improving air quality. Each panel has its own vertical scale, because the pollutants change by very different amounts, compare direction above or below zero across panels, not bar heights.
+
+```{r}
+#| label: fig-rate-of-change-bars
+#| fig-cap: "Average year-over-year percentage change in each pollutant, by borough"
+#| fig-alt: "Bar charts, one panel per pollutant, showing the average yearly percentage change in pollution for each borough. Bars below the zero line indicate falling pollution."
+#| code-summary: Bar chart
+
+ggplot(summary_by_borough, aes(x = borough, y = pollution_rate_of_change, fill = borough)) +
+  geom_col(width = 0.7) +
+  geom_hline(yintercept = 0, linewidth = 0.4) +
+  facet_wrap(~ Name, scales = "free_y") +      # free y: pollutants differ in scale
+  labs(title = "Pollution rate of change by borough and pollutant",
+       x = NULL, y = "Average YoY % change") +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "none",
+        axis.text.x = element_text(angle = 30, hjust = 1))
+```
+
+## Discussion 
+From our observations the EV rebate program has had a moderate effect on air quality in New York City. Particularly on the levels on nitrogen dioxide over the observed period as it had the weakest positive correlations, and is associated with negative average rates of change in the amount of nitrogen dioxide detected in the air. However, the same cannot be said of fine particulates, and ozone. Both have had seen positive average rates of change in every borough, and positive correlations for four out of the five boroughs.\
+
+This may be due to the nature of these pollutants and their relationships with vehicles. Nitrogen dioxide is a direct byproduct of emissions from cars using fossil fuels, so if there are less gas powered vehicles and more electric vehicles on the road there will be less nitrogen dioxide in the air over time, giving a possible cause for the observed relationships with nitrogen dioxide. Fine particulate matter is seen to have increased and have positive correlations possibly due to electric vehicles still grinding down the asphalt from the road and making it airborne. As a result as there are more electric vehicles that increased number of vehicles are still driving and creating fine particulate matter regardless of fuel type. Similarly, ozone's relationships may be associated with outside environmental factors such as heat and amount of sunlight, as the interaction between nitrogen oxides, volatile organic compounds, sunlight, and heat creates ground level ozone. It could be postulated that even if there are more electric vehicles ozone may still increase due to higher average temperatures from climate change interacting with emissions from remaining gas powered vehicles. 
+
+## Conclusion 
+From our research we can conclude that Air Quality has only slightly to moderately improved as the number of electric vehicles has increased in each borough, as few negative correlations between electric vehicle ownership rate of change and air pollution amounts rate of change were found, and only modest negative changes in nitrogen dioxide were found, with fine particulates and ozone increasing yearly on average. 
