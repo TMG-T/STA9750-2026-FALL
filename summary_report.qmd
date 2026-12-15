@@ -73,6 +73,8 @@ Moreover, in 2025 the growth rate slowed fast, with the citywide net increase dr
 
 In summary, the peak in 2023, coupled with the Drive Clean Rebate and the implementation of the IRA regulations, led to a significant increase in EV ownership. The noticeable slowdown in 2025 coincides with the early termination of the federal credit. Furthermore, the TLC's concentrated issuance of EV licenses and its push for charging station construction also overlapped in time, which is discussed below.
 
+To read more about this analysis click [HERE.]()
+
 ## Specific Question 2: How many electric vehicles received rebates in each borough?
 
 We analyzed whether annual increases of electric vehicles in New York City between 2021 and 2025 correlated to a decrease of nitrogen dioxide or other pollutants from gasoline vehicles.
@@ -84,6 +86,8 @@ As of September 30, 2026, a total of 43,586 electric vehicles (34,899 battery an
 - **Manhattan:** 518 to 1,411 battery and 209 to 376 plug-in hybrids
 - **Queens:** 957 to 5,212 battery and 424 to 1,080 plug-in hybrids
 - **Staten Island:** 320 to 1,130 battery and 85 to 557 plug-in hybrids
+
+To read more about this analysis click [HERE.]()
 
 ## Specific Question 3: How did licensed electric for-hire vehicles change around Green Rides?
 
@@ -115,6 +119,8 @@ These figures show how much the fleet changed around the policy date. With only 
 
 By examining changes in the number of licensed electric for-hire vehicles before and after the introduction of the Green Rides Initiative, this analysis helps establish whether the city experienced meaningful progress toward transportation electrification. **The clearest finding was the growth in electric for-hire vehicles.**
 
+To read more about this analysis click [HERE.]()
+
 ## Specific Question 4: How many public charging stations are there for every vehicle in each borough?
 
 EV charging stations are categorized into 3 levels: level 1 charge, level 2 charge, and level 3 (also known as Direct Current Fast Charging (DC)) charge. The 3 levels provide different rates of charging. For efficiency, most public EV charging stations utilize level 2 and 3 charges. According to the NYC Department of Transportation, the 3 levels charge at these rates:
@@ -133,6 +139,8 @@ Manhattan is far ahead; Staten Island is far behind. Manhattan is the borough wi
 
 Across all the five boroughs, the ratio of EV charging stations to EV registrations is low. The ratio fell between 2021 and 2025 in all five boroughs, only slightly in Manhattan, which means the resource is not abundant; supply cannot fulfill demand as the accessibility to charging stations decreases as the EV registrations increase.
 
+To read more about this analysis click [HERE.]()
+
 ## Specific Question 5: Has air quality improved as the number of electric vehicles increased in each borough?
 
 We measure improvement in air quality as a negative or near zero average rate of change over the period 2020–2025 for air pollutants associated with car emissions such as nitrogen dioxide (NO~2~), fine particulate matter (PM2.5), and ozone (O~3~).
@@ -146,6 +154,8 @@ Additionally, we observed that in all of the boroughs, as EV ownership increased
 From our observations, growth in EV rebates is only modestly associated with air quality in New York City, most clearly for nitrogen dioxide, which had the weakest positive correlations and negative average rates of change. The same cannot be said of fine particulates and ozone. Both have seen positive average rates of change in every borough, and positive correlations for four out of the five boroughs. Because these are correlations across a handful of years, they cannot show that the rebate program caused any change.
 
 From our research we can conclude that air quality has only slightly improved as the number of electric vehicles has increased in each borough, as few negative correlations between electric vehicle ownership rate of change and air pollution rate of change were found, and only modest negative changes in nitrogen dioxide were found, with fine particulates and ozone increasing yearly on average.
+
+To read more about this analysis click [HERE.](https://tmg-t.github.io/STA9750-2026-FALL/individual_report.html)
 
 ## How the findings fit together
 
