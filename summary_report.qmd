@@ -119,7 +119,7 @@ These figures show how much the fleet changed around the policy date. With only 
 
 By examining changes in the number of licensed electric for-hire vehicles before and after the introduction of the Green Rides Initiative, this analysis helps establish whether the city experienced meaningful progress toward transportation electrification. **The clearest finding was the growth in electric for-hire vehicles.**
 
-To read more about this analysis click [HERE.]()
+To read more about this analysis click [HERE.](https://fbaruwa.github.io/STA9750-2026-FALL/individual_report.html)
 
 ## Specific Question 4: How many public charging stations are there for every vehicle in each borough?
 
