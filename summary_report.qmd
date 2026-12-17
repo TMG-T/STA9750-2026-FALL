@@ -6,7 +6,7 @@ author:
   - Jiamei Lin
   - Timothy Golubowski
   - Rayong Mun
-  - Simon Wang
+  - Xingli (Simon) Wang
 format:
   html:
     toc: true
@@ -73,7 +73,7 @@ Moreover, in 2025 the growth rate slowed fast, with the citywide net increase dr
 
 In summary, the peak in 2023, coupled with the Drive Clean Rebate and the implementation of the IRA regulations, led to a significant increase in EV ownership. The noticeable slowdown in 2025 coincides with the early termination of the federal credit. Furthermore, the TLC's concentrated issuance of EV licenses and its push for charging station construction also overlapped in time, which is discussed below.
 
-To read more about this analysis click [HERE.]()
+To read more about this analysis click [HERE.](https://caicaice.github.io/STA9750-2026-FALL/individual_report.html)
 
 ## Specific Question 2: How many electric vehicles received rebates in each borough?
 
@@ -87,7 +87,7 @@ As of September 30, 2026, a total of 43,586 electric vehicles (34,899 battery an
 - **Queens:** 957 to 5,212 battery and 424 to 1,080 plug-in hybrids
 - **Staten Island:** 320 to 1,130 battery and 85 to 557 plug-in hybrids
 
-To read more about this analysis click [HERE.]()
+To read more about this analysis click [HERE.](https://kmun421.github.io/STA9750-2026-FALL/individual_report.html)
 
 ## Specific Question 3: How did licensed electric for-hire vehicles change around Green Rides?
 
@@ -139,7 +139,7 @@ Manhattan is far ahead; Staten Island is far behind. Manhattan is the borough wi
 
 Across all the five boroughs, the ratio of EV charging stations to EV registrations is low. The ratio fell between 2021 and 2025 in all five boroughs, only slightly in Manhattan, which means the resource is not abundant; supply cannot fulfill demand as the accessibility to charging stations decreases as the EV registrations increase.
 
-To read more about this analysis click [HERE.]()
+To read more about this analysis click [HERE.](https://jiameimgny.github.io/STA9750-2026-FALL/individual_report.html)
 
 ## Specific Question 5: Has air quality improved as the number of electric vehicles increased in each borough?
 
